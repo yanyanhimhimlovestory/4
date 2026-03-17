@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{Yan&Him 我想和你有所事事}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script type="module">
+        import { initializeApp } from "https://gs.jurieo.com/gemini/gstatic/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://gs.jurieo.com/gemini/gstatic/firebasejs/10.7.1/firebase-firestore.js";
+
+        // Firebase 配置 (已填入你提供的資訊)
+        const firebaseConfig = {
+            apiKey: "AIzaSyDlCv_XVkP62y9rJ3Lsd6-L3b8nnc4cijU",
+            authDomain: "yanhim-5ba01.firebaseapp.com",
+            projectId: "yanhim-5ba01",
+            storageBucket: "yanhim-5ba01.firebasestorage.app",
+            messagingSenderId: "602797494035",
+            appId: "1:602797494035:web:d1a7f11e8610e4b25f94e6",
+            measurementId: "G-7T7M2FW0FJ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const docRef = doc(db, "yan_him_app", "shared_state");
+
+        window.state = {
+            wishes: [], fishItems: [], matchaItems: [],
+            nextTripDate: '2026-06-01',
+            currentSpecialTab: 'fish'
+        };
+
+        // 監聽雲端數據
+        onSnapshot(docRef, (docSnap) => {
+            if (docSnap.exists()) {
+                window.state = docSnap.data();
+                renderAll();
+            } else {
+                setDoc(docRef, window.state);
+            }
+        });
+
+        // 同步回雲端
+        window.syncToCloud = async () => {
+            await setDoc(docRef, window.state);
+        };
+
+        window.addEventListener('load', () => renderAll());
+    </script>
+
+    <style>
+        @import url('https://gs.jurieo.com/gemini/fonts-googleapis/css2?family=Noto+Serif+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        :root { --matcha: #81a56d; --sakura: #ffb3ba; --bg: #f9f7f2; }
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: var(--bg); color: #4a4a4a; padding-bottom: 100px; overflow-x: hidden; }
+        .title-font { font-family: 'Noto Serif TC', serif; }
+        .glass-nav { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+        .custom-shadow { box-shadow: 0 10px 25px rgba(129, 165, 109, 0.1); }
+        .tier-s { background-color: #ff7eb9; color: white; }
+        .tier-a { background-color: #ffb3ba; color: white; }
+        .tier-b { background-color: #ffdfba; color: #5a5a5a; }
+        .tier-c { background-color: #ffffba; color: #5a5a5a; }
+        .tier-f { background-color: #baffc9; color: #5a5a5a; }
+        .active-tab { color: var(--matcha); border-bottom: 3px solid var(--matcha); }
+        .who-btn.active { background-color: var(--matcha); color: white; border-color: var(--matcha); }
+        .page-transition { transition: all 0.3s ease; }
+    </style>
+</head>
+<body>
+
+    <div id="app">
+        <section id="page-home" class="page page-transition">
+            <div class="relative h-[50vh] overflow-hidden">
+                <img src="cover.jpg" class="w-full h-full object-cover shadow-inner" onerror="this.src='https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?q=80&w=1000'">
+                <div class="absolute inset-0 bg-gradient-to-t from-[#f9f7f2] via-transparent to-transparent"></div>
+                <div class="absolute bottom-6 w-full text-center px-6">
+                    <h1 class="title-font text-3xl font-bold tracking-widest text-[#4a4a4a]">Yan & Him</h1>
+                    <p class="title-font text-lg text-[#81a56d] mt-1 italic">我想和你有所事事</p>
+                </div>
+            </div>
+
+            <div class="px-6 space-y-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white p-5 rounded-[2rem] custom-shadow text-center border border-green-50">
+                        <p class="text-[10px] text-gray-400 font-bold tracking-widest uppercase">Next Trip</p>
+                        <div id="countdown" class="text-2xl font-bold text-[#81a56d]">--</div>
+                    </div>
+                    <div class="bg-white p-5 rounded-[2rem] custom-shadow text-center border border-pink-50">
+                        <p class="text-[10px] text-gray-400 font-bold tracking-widest uppercase">Progress</p>
+                        <div id="completion-rate" class="text-2xl font-bold text-[#ffb3ba]">0%</div>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <h3 class="text-xs font-bold text-gray-400 flex items-center px-2">
+                        <i data-lucide="sparkles" class="w-3 h-3 mr-1 text-yellow-400"></i> 最近動態
+                    </h3>
+                    <div id="recent-wishes" class="space-y-2"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-list" class="page page-transition hidden p-6">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold title-font">願望清單</h2>
+                <button onclick="toggleModal('wish-modal')" class="bg-[#ffb3ba] text-white w-14 h-14 rounded-2xl shadow-lg flex items-center justify-center animate-bounce">
+                    <i data-lucide="plus"></i>
+                </button>
+            </div>
+            <div id="wish-items" class="space-y-4"></div>
+        </section>
+
+        <section id="page-special" class="page page-transition hidden p-6">
+            <div class="flex space-x-6 mb-8">
+                <button id="btn-fish" onclick="switchTab('fish')" class="text-2xl font-bold title-font transition-all">🐟 魚魚</button>
+                <button id="btn-matcha" onclick="switchTab('matcha')" class="text-2xl font-bold title-font transition-all">🍵 抹茶</button>
+            </div>
+            <button onclick="openSpecialModal()" class="w-full py-5 mb-8 bg-white border-2 border-dashed border-[#81a56d]/20 rounded-[2rem] text-gray-400 text-sm flex justify-center items-center">
+                <i data-lucide="plus-circle" class="mr-2"></i> 新增食評紀錄
+            </button>
+            <div id="tier-list-container" class="space-y-4"></div>
+        </section>
+    </div>
+
+    <nav class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] glass-nav h-20 rounded-[2rem] flex justify-around items-center px-4 z-50 shadow-xl border border-white/50">
+        <button onclick="showPage('home')" class="nav-btn p-4 flex flex-col items-center" data-id="home">
+            <i data-lucide="home"></i>
+            <span class="text-[8px] mt-1 font-bold">首頁</span>
+        </button>
+        <button onclick="showPage('list')" class="nav-btn p-4 flex flex-col items-center" data-id="list">
+            <i data-lucide="heart"></i>
+            <span class="text-[8px] mt-1 font-bold">願望</span>
+        </button>
+        <button onclick="showPage('special')" class="nav-btn p-4 flex flex-col items-center" data-id="special">
+            <i data-lucide="utensils"></i>
+            <span class="text-[8px] mt-1 font-bold">食記</span>
+        </button>
+    </nav>
+
+    <div id="wish-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden z-[60] flex items-center justify-center p-8">
+        <div class="bg-white w-full rounded-[2.5rem] p-8 shadow-2xl scale-in duration-300">
+            <p class="text-xs font-bold text-gray-400 mb-2 uppercase text-center">是誰的願望？</p>
+            <div class="flex space-x-2 mb-8">
+                <button id="who-Yan" onclick="setWho('Yan')" class="who-btn active flex-1 py-4 rounded-2xl border-2 border-gray-100 font-bold transition-all">Yan</button>
+                <button id="who-Him" onclick="setWho('Him')" class="who-btn flex-1 py-4 rounded-2xl border-2 border-gray-100 font-bold transition-all">Him</button>
+            </div>
+            <input id="wish-input" type="text" placeholder="想和你一起..." class="w-full p-5 bg-gray-50 rounded-2xl mb-8 border-none focus:ring-2 focus:ring-green-200 outline-none">
+            <div class="flex space-x-4">
+                <button onclick="toggleModal('wish-modal')" class="flex-1 py-4 text-gray-400 font-bold">取消</button>
+                <button onclick="addWish()" class="flex-1 py-4 bg-[#81a56d] text-white rounded-2xl font-bold shadow-lg">收藏願望</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentWho = 'Yan';
+
+        function setWho(who) {
+            currentWho = who;
+            document.querySelectorAll('.who-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('who-' + who).classList.add('active');
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById('page-' + pageId).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.style.color = btn.dataset.id === pageId ? '#81a56d' : '#cbd5e1');
+            lucide.createIcons();
+        }
+
+        function toggleModal(id) { document.getElementById(id).classList.toggle('hidden'); }
+
+        async function addWish() {
+            const val = document.getElementById('wish-input').value;
+            if(!val) return;
+            window.state.wishes.unshift({ 
+                id: Date.now(), 
+                text: val, 
+                who: currentWho, 
+                completed: false,
+                createDate: new Date().toLocaleDateString()
+            });
+            document.getElementById('wish-input').value = '';
+            toggleModal('wish-modal');
+            await window.syncToCloud();
+        }
+
+        async function toggleWish(id) {
+            const wish = window.state.wishes.find(w => w.id === id);
+            wish.completed = !wish.completed;
+            wish.completedDate = wish.completed ? new Date().toLocaleDateString() : null;
+            await window.syncToCloud();
+        }
+
+        function switchTab(t) { window.state.currentSpecialTab = t; renderSpecial(); }
+
+        function openSpecialModal() {
+            const name = prompt("店名 / 品項:");
+            const tier = prompt("評分 Tier (S/A/B/C/狗也不):").toUpperCase().replace('狗也不','F');
+            if(name && tier) {
+                const list = window.state.currentSpecialTab === 'fish' ? window.state.fishItems : window.state.matchaItems;
+                list.push({ name, tier: tier === '狗也不' ? 'F' : tier });
+                window.syncToCloud();
+            }
+        }
+
+        function renderAll() {
+            // 倒數與百分比
+            const target = new Date(window.state.nextTripDate);
+            const diff = Math.ceil((target - new Date()) / (1000 * 60 * 60 * 24));
+            document.getElementById('countdown').innerText = diff > 0 ? diff + ' 天' : '旅行中!';
+            const done = window.state.wishes.filter(w => w.completed).length;
+            const rate = window.state.wishes.length ? Math.round((done/window.state.wishes.length)*100) : 0;
+            document.getElementById('completion-rate').innerText = rate + '%';
+            
+            // 最近動態 (Home)
+            document.getElementById('recent-wishes').innerHTML = window.state.wishes.slice(0,3).map(w => `
+                <div class="bg-white p-4 rounded-2xl shadow-sm flex justify-between items-center border border-gray-50">
+                    <span class="text-sm font-medium">${w.text}</span>
+                    <span class="text-[9px] px-2 py-1 rounded-full bg-green-50 text-green-600 font-bold uppercase">${w.who}</span>
+                </div>
+            `).join('') || '<p class="text-center text-xs text-gray-300">目前沒有願望，去新增一個吧！</p>';
+
+            // 願望清單
+            document.getElementById('wish-items').innerHTML = window.state.wishes.map(w => `
+                <div onclick="toggleWish(${w.id})" class="bg-white p-6 rounded-[2rem] flex items-center space-x-4 shadow-sm border border-gray-50 transition-all ${w.completed ? 'opacity-30 grayscale scale-95' : ''}">
+                    <div class="w-7 h-7 rounded-full border-2 border-[#ffb3ba] flex items-center justify-center">
+                        ${w.completed ? '<div class="w-4 h-4 bg-[#ffb3ba] rounded-full"></div>' : ''}
+                    </div>
+                    <div class="flex-1">
+                        <p class="font-bold text-gray-700 text-lg">${w.text}</p>
+                        <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-widest font-bold">Wished by ${w.who} ${w.completed ? '· DONE' : ''}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            renderSpecial();
+            lucide.createIcons();
+        }
+
+        function renderSpecial() {
+            const t = window.state.currentSpecialTab;
+            document.getElementById('btn-fish').className = t === 'fish' ? 'text-2xl font-bold title-font active-tab transition-all' : 'text-2xl font-bold title-font text-gray-300 transition-all';
+            document.getElementById('btn-matcha').className = t === 'matcha' ? 'text-2xl font-bold title-font active-tab transition-all' : 'text-2xl font-bold title-font text-gray-300 transition-all';
+            
+            const list = t === 'fish' ? window.state.fishItems : window.state.matchaItems;
+            const tiers = { 'S':'S', 'A':'A', 'B':'B', 'C':'C', 'F':'狗也不' };
+            
+            document.getElementById('tier-list-container').innerHTML = Object.entries(tiers).map(([lv, label]) => `
+                <div class="flex rounded-3xl overflow-hidden bg-white shadow-sm border border-gray-50">
+                    <div class="tier-${lv.toLowerCase()} w-14 flex items-center justify-center font-bold text-sm text-center">${label}</div>
+                    <div class="p-4 flex flex-wrap gap-2 flex-1 min-h-[64px] items-center">
+                        ${list.filter(i => i.tier === lv).map(i => `<span class="bg-gray-50 px-3 py-1.5 rounded-xl text-xs font-bold border border-gray-100 shadow-sm">${i.name}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
